@@ -335,20 +335,16 @@ def walker(c):
     # front-on walk: a leg lifts off the floor (rises + foreshortens), swings TOWARDS the camera (bigger + lower), plants, then slides back
     # Same rhythm as the chibi Naruto walk gif (0.96 s, two steps): body snaps DOWN on every footfall, rises to its peak before the next one,
     # while the legs swap: lift + foreshorten, swing TOWARDS the camera (bigger + lower), plant, slide back.
-    c.css += [kf('wkstep', [('0%', 'transform:translateY(0) scale(1,1)'), ('24%', f'transform:translateY(-{p(7)}) scale(.94,.84)'),
-                            ('50%', f'transform:translateY({p(2.5)}) scale(1.08,1.12)'), ('74%', f'transform:translateY({p(.5)}) scale(1.02,1.02)'), ('100%', 'transform:translateY(0) scale(1,1)')]),
-              kf('wkbob', [('0%', f'transform:translateY({p(6)}) scale(1.02,.965)'), ('34%', f'transform:translateY({p(3.4)}) scale(1,.99)'),
-                           ('70%,88%', 'transform:translateY(0) scale(1,1)'), ('100%', f'transform:translateY({p(6)}) scale(1.02,.965)')]),
-              kf('wksway', [('0%,100%', 'transform:rotate(-2.6deg)'), ('50%', 'transform:rotate(2.6deg)')]),
-              kf('wkapp', [('0%', 'transform:translateY(-40px) scale(.3);opacity:0'), ('20%', 'opacity:.7'), ('100%', 'transform:translateY(16px) scale(1.12);opacity:0')]),
-              kf('wkshad', [('0%,50%,100%', 'transform:scale(1.06)'), ('30%,80%', 'transform:scale(.88)')]),
+    # SMOOTH: only translate/rotate are animated (no scale on bitmaps -> no per-frame resampling), no expanding rings
+    c.css += [kf('wkstep', [('0%', 'transform:translateY(0)'), ('30%', f'transform:translateY(-{p(7)})'), ('55%', f'transform:translateY({p(1.5)})'), ('100%', 'transform:translateY(0)')]),
+              kf('wkbob', [('0%,100%', f'transform:translateY({p(4)})'), ('50%', 'transform:translateY(0)')]),
+              kf('wksway', [('0%,100%', 'transform:rotate(-2deg)'), ('50%', 'transform:rotate(2deg)')]),
               f'.wkl{{animation:wkstep {T}s ease-in-out infinite}}.wkr{{animation:wkstep {T}s ease-in-out -{T / 2}s infinite}}',
-              f'.wkb{{animation:wkbob {T / 2}s ease-in-out infinite;transform-origin:{M["cx"]}px {M["ground"]}px}}.wks{{animation:wksway {T}s ease-in-out infinite}}',
-              f'.wkp{{transform-box:fill-box;transform-origin:center;animation:wkapp {T * 2}s linear infinite backwards}}',
-              f'.wksh{{transform-box:fill-box;transform-origin:center;animation:wkshad {T / 2}s ease-in-out infinite}}']
+              f'.wkb{{animation:wkbob {T / 2}s ease-in-out infinite}}.wks{{animation:wksway {T}s ease-in-out infinite}}']
     c.defs += [f'<radialGradient id="wkgw"><stop offset="0" stop-color="{TANG}" stop-opacity=".30"/><stop offset="1" stop-color="{TANG}" stop-opacity="0"/></radialGradient>']
-    rings = ''.join(f'<ellipse class="wkp" style="animation-delay:-{i * T * 2 / 3:.2f}s" cx="{WALK_X}" cy="{WALK_GROUND + 6}" rx="66" ry="9" fill="none" stroke="{TANG}" stroke-width="2"/>' for i in range(3))
-    c.add(f'<ellipse class="wksh" cx="{WALK_X}" cy="{WALK_GROUND + 1}" rx="78" ry="11" fill="url(#wkgw)"/>' + rings,
+    rings = ''  # removed (was 3 animated stroked ellipses)
+    _unused = ''.join(f'<ellipse class="wkp" style="animation-delay:-{i * T * 2 / 3:.2f}s" cx="{WALK_X}" cy="{WALK_GROUND + 6}" rx="66" ry="9" fill="none" stroke="{TANG}" stroke-width="2"/>' for i in range(3))
+    c.add(f'<ellipse cx="{WALK_X}" cy="{WALK_GROUND + 1}" rx="78" ry="11" fill="url(#wkgw)"/>' + rings,
           f'<g transform="translate({tx:.1f} {ty:.1f}) scale({S})">'
           f'<g class="wkl" style="transform-origin:{hl[0]}px {hl[1]}px">{img("legl")}</g>'
           f'<g class="wkr" style="transform-origin:{hr[0]}px {hr[1]}px">{img("legr")}</g>'
@@ -360,7 +356,7 @@ def walker(c):
 #  - every cell of the cut-out photo becomes ONE dot coloured from the photo (same sampling + jitter as particle-photo.js)
 #  - dots are batched into PG_BANDS x PG_SUBS groups (24) and each GROUP is animated, never each dot  -> 24 animations instead of 6000
 #  - the assembly plays once (left -> right sweep, like the JS wipe) and then holds: zero work per frame afterwards
-PG_STEP, PG_BANDS, PG_SUBS, PG_COLORS = 2.0, 8, 3, 36
+PG_STEP, PG_BANDS, PG_SUBS, PG_COLORS = 2.0, 6, 2, 36
 
 
 def particle_avatar(c, cx, cy, R):
@@ -381,11 +377,11 @@ def particle_avatar(c, cx, cy, R):
             x = cx - R + (i + .5) * PG_STEP + rnd.uniform(-.28, .28) * PG_STEP; y = cy - R + (j + .5) * PG_STEP + rnd.uniform(-.28, .28) * PG_STEP
             if math.hypot(x - cx, y - cy) > R - .6: continue
             alld.append((x, y, int(idx[j, i]))); cnt += 1
-            if cnt % 4: continue                                                         # only every 4th dot flies in; the rest live in the baked image
+            if cnt % 8: continue                                                         # only every 4th dot flies in; the rest live in the baked image
             g = (min(PG_BANDS - 1, i * PG_BANDS // n), rnd.randrange(PG_SUBS))
             groups.setdefault(g, {}).setdefault(int(idx[j, i]), []).append((x, y))
     # intro dots fade out once the baked image (all dots in ONE bitmap) has faded in: after ~4 s nothing is left to repaint
-    c.css += [kf('pg', [('0%', 'transform:translate(var(--dx),var(--dy)) rotate(var(--r)) scale(var(--s));opacity:0'), ('18%', 'opacity:1'), ('40%', 'transform:none;opacity:1'),
+    c.css += [kf('pg', [('0%', 'transform:translate(var(--dx),var(--dy));opacity:0'), ('18%', 'opacity:1'), ('40%', 'transform:none;opacity:1'),
                         ('50%', 'transform:none;opacity:1'), ('62%,100%', 'transform:none;opacity:0')]),
               f'.pg{{transform-origin:{cx}px {cy}px;animation:pg 4.2s cubic-bezier(.16,1,.3,1) var(--d) both}}',
               kf('pu', [('from', 'opacity:0')]), '.pu{opacity:.5;animation:pu 2.2s ease-in-out .8s backwards}',
@@ -428,8 +424,8 @@ def c_header(D):
               f'.ring{{transform-origin:{cx}px {cy}px;animation:spin 8s linear infinite}}',
               f'.orb{{transform-origin:{cx}px {cy}px;animation:spin 70s linear infinite}}',
               '.ctr{transform-box:fill-box;transform-origin:center;animation:spinr 70s linear infinite}',
-              '.bar{stroke-dasharray:1;stroke-dashoffset:0;animation:grow 1.4s ease-out var(--d) both}', kf('grow', [('from', 'stroke-dashoffset:1')]),
-              '.dr{stroke-dasharray:1;stroke-dashoffset:0;animation:draw 1.2s ease-out var(--d) both}', kf('draw', [('from', 'stroke-dashoffset:1')]),
+              '.bar{animation:grow .6s ease-out var(--d) both}', kf('grow', [('from', 'opacity:0')]),
+              '.dr{animation:draw .6s ease-out var(--d) both}', kf('draw', [('from', 'opacity:0')]),
               '.pulse{animation:pulse 2s ease-in-out infinite}', kf('pulse', [('0%,100%', 'opacity:1'), ('50%', 'opacity:.3')]),
               '.fu{animation:fu .8s ease-out var(--d) both}', kf('fu', [('from', 'opacity:0;transform:translateY(12px)')]),
               '.blink{animation:blink 1s steps(1) infinite}', kf('blink', [('50%', 'opacity:0')])]
