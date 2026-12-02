@@ -360,56 +360,11 @@ PG_STEP, PG_BANDS, PG_SUBS, PG_COLORS = 2.0, 6, 2, 36
 
 
 def particle_avatar(c, cx, cy, R):
-    from PIL import Image
-    import numpy as np
-    rnd = random.Random(11)
-    src = Image.open(HERO).convert('RGBA').crop((40, 0, 600, 560))                       # same head-and-shoulders crop as the photo
-    n = int(2 * R / PG_STEP)
-    sm = src.convert('RGBa').resize((n, n), Image.BOX).convert('RGBA')                  # alpha-weighted average colour per cell
-    arr = np.asarray(sm); pal_im = Image.fromarray(arr[..., :3]).quantize(PG_COLORS, method=Image.Quantize.MEDIANCUT)
-    idx = np.asarray(pal_im); pal = pal_im.getpalette()[:PG_COLORS * 3]
-    cols = [hx(pal[i * 3:i * 3 + 3]) for i in range(len(pal) // 3)]
-    groups = {}                                                                          # (band, sub) -> colour -> [(x, y)]
-    cnt = 0; alld = []
-    for j in range(n):
-        for i in range(n):
-            if arr[j, i, 3] < 90: continue
-            x = cx - R + (i + .5) * PG_STEP + rnd.uniform(-.28, .28) * PG_STEP; y = cy - R + (j + .5) * PG_STEP + rnd.uniform(-.28, .28) * PG_STEP
-            if math.hypot(x - cx, y - cy) > R - .6: continue
-            alld.append((x, y, int(idx[j, i]))); cnt += 1
-            if cnt % 8: continue                                                         # only every 4th dot flies in; the rest live in the baked image
-            g = (min(PG_BANDS - 1, i * PG_BANDS // n), rnd.randrange(PG_SUBS))
-            groups.setdefault(g, {}).setdefault(int(idx[j, i]), []).append((x, y))
-    # intro dots fade out once the baked image (all dots in ONE bitmap) has faded in: after ~4 s nothing is left to repaint
-    c.css += [kf('pg', [('0%', 'transform:translate(var(--dx),var(--dy));opacity:0'), ('18%', 'opacity:1'), ('40%', 'transform:none;opacity:1'),
-                        ('50%', 'transform:none;opacity:1'), ('62%,100%', 'transform:none;opacity:0')]),
-              f'.pg{{transform-origin:{cx}px {cy}px;animation:pg 4.2s cubic-bezier(.16,1,.3,1) var(--d) both}}',
-              kf('pu', [('from', 'opacity:0')]), '.pu{opacity:.5;animation:pu 2.2s ease-in-out .8s backwards}',
-              kf('pb', [('0%,55%', 'opacity:0')]), '.pb{animation:pb 3.4s ease-in-out .9s backwards}']
+    """Plain photo, fades in ONCE (no particle effect, nothing animates afterwards)."""
+    c.css += [kf('pu', [('from', 'opacity:0')]), '.pu{animation:pu .8s ease-out .2s backwards}']
     c.defs.append(f'<radialGradient id="pgl"><stop offset=".55" stop-color="{TANG}" stop-opacity=".22"/><stop offset="1" stop-color="{TANG}" stop-opacity="0"/></radialGradient>')
     c.add(f'<circle cx="{cx}" cy="{cy}" r="{R + 30}" fill="url(#pgl)"/>')
-    c.add(f'<image class="pu" href="{c.av_photo}" x="{cx - R}" y="{cy - R}" width="{2 * R}" height="{2 * R}" clip-path="url(#av)"/>')   # faint photo under the dots: keeps the likeness
-    from PIL import ImageDraw
-    Z = 4; im = Image.new('RGBA', (int(2 * R * Z), int(2 * R * Z)), (0, 0, 0, 0)); dr = ImageDraw.Draw(im); rr = PG_STEP * .45 * Z
-    for x, y, ci in alld:
-        X, Y = (x - cx + R) * Z, (y - cy + R) * Z; dr.ellipse((X - rr, Y - rr, X + rr, Y + rr), fill=cols[ci])
-    im = im.resize((int(2 * R * 2), int(2 * R * 2)), Image.LANCZOS); bf = io.BytesIO(); im.save(bf, 'WEBP', quality=85, method=6, alpha_quality=90)
-    c.add(f'<image class="pb" href="data:image/webp;base64,{base64.b64encode(bf.getvalue()).decode()}" x="{cx - R}" y="{cy - R}" width="{2 * R}" height="{2 * R}"/>')
-    body = ''
-    for (bd, sb), per in sorted(groups.items()):
-        ang = rnd.uniform(0, math.tau); dist = rnd.uniform(120, 300)
-        sty = (f'--dx:{dist * math.cos(ang):.0f}px;--dy:{dist * math.sin(ang):.0f}px;--r:{rnd.randint(-70, 70)}deg;--s:{rnd.uniform(1.1, 1.7):.2f};'
-               f'--d:{.1 + bd * .1 + sb * .05:.2f}s')
-        paths = ''
-        for ci, pts in per.items():
-            d, px, py = '', 0, 0
-            for k, (x, y) in enumerate(pts):
-                x, y = round(x, 1), round(y, 1)
-                d += (f'M{x} {y}h0' if k == 0 else f'm{round(x - px, 1)} {round(y - py, 1)}h0'); px, py = x, y
-            paths += f'<path stroke="{cols[ci]}" d="{d}"/>'
-        body += f'<g class="pg" style="{sty}">{paths}</g>'
-    c.add(f'<g fill="none" stroke-width="{PG_STEP * .9:.2f}" stroke-linecap="round">{body}</g>')
-    return cnt
+    c.add(f'<image class="pu" href="{c.av_photo}" x="{cx - R}" y="{cy - R}" width="{2 * R}" height="{2 * R}" clip-path="url(#av)"/>')
 
 
 # ───────────────────────── 1 · Header ─────────────────────────
